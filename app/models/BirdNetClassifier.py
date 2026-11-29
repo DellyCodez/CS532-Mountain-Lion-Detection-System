@@ -27,6 +27,17 @@ class BirdNetClassifierError(ClassifierError):
 class BirdNetClassifier(BaseClassifier):
     """Run a BirdNET custom classifier and parse its output."""
 
+    NEGATIVE_LABELS = frozenset(
+        {
+            "nocall",
+            "no call",
+            "no_call",
+            "background",
+            "negative",
+            "noise",
+        }
+    )
+
     def __init__(
         self,
         model_path: str | Path,
@@ -290,6 +301,9 @@ class BirdNetClassifier(BaseClassifier):
 
         if not label:
             label = "Unknown"
+
+        if label.strip().casefold() in cls.NEGATIVE_LABELS:
+            return None
 
         start_seconds = cls._parse_optional_float(
             cls._get_field(

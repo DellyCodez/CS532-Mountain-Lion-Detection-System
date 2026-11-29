@@ -55,14 +55,24 @@ class AlarmManager:
     def is_active(self) -> bool:
         return self._active
 
+    @staticmethod
+    def _extract(
+        alert: Any,
+        field: str,
+        default: Any = None,
+    ) -> Any:
+        if isinstance(alert, Mapping):
+            return alert.get(field, default)
+        return getattr(alert, field, default)
+
     def trigger(
         self,
-        alert: Mapping[str, Any],
+        alert: Any,
     ) -> AlarmEvent:
         """Process an alert and determine whether the alarm should sound."""
 
         alert_id = self._required_text(
-            alert.get("alert_id"),
+            self._extract(alert, "alert_id"),
             "alert_id",
         )
 
@@ -166,13 +176,18 @@ class AlarmManager:
 
         return str(value).strip()
 
-    @staticmethod
+    @classmethod
     def _location_from_alert(
-        alert: Mapping[str, Any],
+        cls,
+        alert: Any,
     ) -> tuple[float, float]:
         try:
-            latitude = float(alert["latitude"])
-            longitude = float(alert["longitude"])
+            raw_lat = cls._extract(alert, "latitude")
+            raw_lon = cls._extract(alert, "longitude")
+            if raw_lat is None or raw_lon is None:
+                raise KeyError("Missing coordinates")
+            latitude = float(raw_lat)
+            longitude = float(raw_lon)
         except (KeyError, TypeError, ValueError) as error:
             raise AlarmManagerError(
                 "Alert must contain valid latitude and longitude"
@@ -195,7 +210,7 @@ class AlarmManager:
         first: tuple[float, float],
         second: tuple[float, float],
     ) -> float:
-        """Calculate the distance between two GPS coordinates."""
+        """Calculate the Haversine distance in meters between two GPS coordinates."""
 
         earth_radius_meters = 6_371_000.0
 
@@ -223,5 +238,5 @@ class AlarmManager:
         return (
             2
             * earth_radius_meters
-            * asin(sqrt(haversine))
+            * asin(sqrt(min(1.0, max(0.0, haversine))))
         )

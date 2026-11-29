@@ -26,6 +26,8 @@ __pycache__/
 *.so
 *.dylib
 *.dll
+*adminsdk*.json
+service_key.json
 
 # Datasets and raw media
 my_dataset/
@@ -60,4 +62,4 @@ Thumbs.db
 
 # IDE files
 .idea/
-.vscode/
+.vscode/service_key.json
