@@ -93,6 +93,16 @@ class RangerUI:
         "ranger_name",
     ]
 
+    SUMMARY_COLUMNS = [
+        "summary_date",
+        "sensor_id",
+        "total_detections",
+        "definite_count",
+        "suspected_count",
+        "false_count",
+        "avg_confidence",
+    ]
+
     DETECTION_COLUMNS = [
         "label",
         "confidence",
@@ -108,14 +118,15 @@ class RangerUI:
         "last_seen",
     ]
 
-    NEGATIVE_LABELS = frozenset(
+    TARGET_LABELS = frozenset(
         {
-            "nocall",
-            "no call",
-            "no_call",
-            "background",
-            "negative",
-            "noise",
+            "mountainlion",
+            "mountain lion",
+            "mountain_lion",
+            "cougar",
+            "puma",
+            "puma concolor",
+            "lion",
         }
     )
 
@@ -150,8 +161,6 @@ class RangerUI:
         self.alert_audio_dir.mkdir(parents=True, exist_ok=True)
 
         self._last_stream_chunks: dict[str, tuple[int, np.ndarray]] = {}
-        self._processed_sample_offsets: dict[str, int] = {}
-        self._last_chunk_digests: dict[str, int] = {}
         self._node_slot_index = 0
         self.trail_presets = [
             ("MIC-01 (North Ridge)", self.station_latitude + 0.014, self.station_longitude + 0.002),
@@ -200,7 +209,7 @@ class RangerUI:
                     alerts_btn = gr.Button("Live Alerts")
                     map_btn = gr.Button("Monitoring Map")
                     sensors_btn = gr.Button("Sensors")
-                    history_btn = gr.Button("Alert History")
+                    history_btn = gr.Button("Alert History & Logs")
                     reports_btn = gr.Button("Reports")
                     field_node_btn = gr.Button("Field Trail Mic")
 
@@ -379,33 +388,106 @@ class RangerUI:
                             value=self._sensors_dataframe(),
                         )
 
-                    # ---------------- 5. ALERT HISTORY PAGE (Req 2b) ----------------
+                    # ---------------- 5. ALERT HISTORY & LOG FILTERS (UI-07/08/09, DAT-03/04) ----------------
                     with gr.Column(visible=False) as history_page:
-                        gr.Markdown("# Alert History (Last 30 Days)")
-                        gr.Markdown("Full detailed log of mountain lion alerts received within the past 30 days.")
-                        refresh_history_btn = gr.Button("Refresh 30-Day History")
-                        history_table = gr.Dataframe(
-                            headers=self.ALERT_COLUMNS,
-                            interactive=False,
-                            value=self._history_30d_dataframe(),
-                        )
-
-                    # ---------------- 6. REPORTS PAGE (Req 5a, 5b, 5d) ----------------
-                    with gr.Column(visible=False) as reports_page:
-                        gr.Markdown("# System Reports")
+                        gr.Markdown("# Alert History, Log Filters & Data Retention")
                         gr.Markdown(
-                            "Generate operational reports by date/classification, sensor location, and ranger."
+                            "Filter 30-day detailed logs by date, classification, sensor, or ranger "
+                            "(UI-07, UI-08, UI-09) and view 1-year archived summaries (DAT-03, DAT-04)."
                         )
 
                         with gr.Row():
+                            hist_start_date = gr.Textbox(
+                                label="Start Date (YYYY-MM-DD)",
+                                placeholder="e.g. 2026-11-01",
+                            )
+                            hist_end_date = gr.Textbox(
+                                label="End Date (YYYY-MM-DD)",
+                                placeholder="e.g. 2026-12-31",
+                            )
+                            hist_class_filter = gr.Dropdown(
+                                choices=["All", "Definite", "Suspected", "False", "Unclassified"],
+                                value="All",
+                                label="Classification (UI-07)",
+                            )
+                            hist_sensor_filter = gr.Textbox(
+                                label="Sensor ID / Location (UI-08)",
+                                placeholder="e.g. MIC-01 or SENSOR-01",
+                            )
+                            hist_ranger_filter = gr.Textbox(
+                                label="Ranger Name (UI-09)",
+                                placeholder="e.g. Ranger Smith",
+                            )
+
+                        with gr.Row():
+                            apply_log_filters_btn = gr.Button(
+                                "Apply Log Filters",
+                                variant="primary",
+                            )
+                            reset_log_filters_btn = gr.Button(
+                                "Reset Filters",
+                                variant="secondary",
+                            )
+
+                        retention_status = gr.Textbox(
+                            label="Data Retention & Filter Status (FR-07 / FR-08)",
+                            value="Policy: 0–30 days detailed logs | 31–365 days summarized | >365 days expired.",
+                            interactive=False,
+                        )
+
+                        gr.Markdown("### Detailed Alert Logs (Within 30-Day Retention Window — FR-07)")
+                        history_table = gr.Dataframe(
+                            headers=self.ALERT_COLUMNS,
+                            interactive=False,
+                            value=self._filtered_history_dataframe(),
+                        )
+
+                        gr.Markdown("### Archived Summary Records (31 Days to 1 Year — FR-08 / DAT-03 / DAT-04)")
+                        archived_summary_table = gr.Dataframe(
+                            headers=self.SUMMARY_COLUMNS,
+                            interactive=False,
+                            value=self._archived_summaries_dataframe(),
+                        )
+
+                    # ---------------- 6. REPORTS PAGE (FR-09, FR-10, FR-12 / UI-07, UI-08, UI-09) ----------------
+                    with gr.Column(visible=False) as reports_page:
+                        gr.Markdown("# System Reports")
+                        gr.Markdown(
+                            "Filter and generate operational reports by date/classification, sensor location, and ranger."
+                        )
+
+                        with gr.Row():
+                            rep_start_date = gr.Textbox(
+                                label="Start Date (YYYY-MM-DD)",
+                                placeholder="Optional",
+                            )
+                            rep_end_date = gr.Textbox(
+                                label="End Date (YYYY-MM-DD)",
+                                placeholder="Optional",
+                            )
+                            rep_class_filter = gr.Dropdown(
+                                choices=["All", "Definite", "Suspected", "False", "Unclassified"],
+                                value="All",
+                                label="Classification Filter",
+                            )
+                            rep_sensor_filter = gr.Textbox(
+                                label="Sensor ID Filter",
+                                placeholder="Optional",
+                            )
+                            rep_ranger_filter = gr.Textbox(
+                                label="Ranger Name Filter",
+                                placeholder="Optional",
+                            )
+
+                        with gr.Row():
                             date_report_button = gr.Button(
-                                "Detections by Date & Classification (5a)"
+                                "Detections by Date & Classification (5a / UI-07)"
                             )
                             location_report_button = gr.Button(
-                                "Detections by Sensor Location (5b)"
+                                "Detections by Sensor Location (5b / UI-08)"
                             )
                             ranger_report_button = gr.Button(
-                                "Classifications by Ranger (5d)"
+                                "Classifications by Ranger (5d / UI-09)"
                             )
 
                         report_output = gr.Textbox(
@@ -490,8 +572,15 @@ class RangerUI:
                 fn=lambda: switch_page(4),
                 outputs=pages,
             ).then(
-                fn=self._history_30d_dataframe,
-                outputs=history_table,
+                fn=self._refresh_history_and_retention,
+                inputs=[
+                    hist_start_date,
+                    hist_end_date,
+                    hist_class_filter,
+                    hist_sensor_filter,
+                    hist_ranger_filter,
+                ],
+                outputs=[history_table, archived_summary_table, retention_status],
             )
             reports_btn.click(fn=lambda: switch_page(5), outputs=pages)
             field_node_btn.click(fn=lambda: switch_page(6), outputs=pages)
@@ -556,21 +645,69 @@ class RangerUI:
                 outputs=[sensor_status_msg, sensors_table],
             )
 
-            refresh_history_btn.click(
-                fn=self._history_30d_dataframe,
-                outputs=history_table,
+            apply_log_filters_btn.click(
+                fn=self._refresh_history_and_retention,
+                inputs=[
+                    hist_start_date,
+                    hist_end_date,
+                    hist_class_filter,
+                    hist_sensor_filter,
+                    hist_ranger_filter,
+                ],
+                outputs=[history_table, archived_summary_table, retention_status],
+            )
+
+            reset_log_filters_btn.click(
+                fn=self._reset_history_filters,
+                outputs=[
+                    hist_start_date,
+                    hist_end_date,
+                    hist_class_filter,
+                    hist_sensor_filter,
+                    hist_ranger_filter,
+                    history_table,
+                    archived_summary_table,
+                    retention_status,
+                ],
             )
 
             date_report_button.click(
-                fn=self.report_service.date_report_text,
+                fn=lambda s, e, c, sid, r: self._generate_filtered_report(
+                    "date", s, e, c, sid, r
+                ),
+                inputs=[
+                    rep_start_date,
+                    rep_end_date,
+                    rep_class_filter,
+                    rep_sensor_filter,
+                    rep_ranger_filter,
+                ],
                 outputs=report_output,
             )
             location_report_button.click(
-                fn=self.report_service.location_report_text,
+                fn=lambda s, e, c, sid, r: self._generate_filtered_report(
+                    "location", s, e, c, sid, r
+                ),
+                inputs=[
+                    rep_start_date,
+                    rep_end_date,
+                    rep_class_filter,
+                    rep_sensor_filter,
+                    rep_ranger_filter,
+                ],
                 outputs=report_output,
             )
             ranger_report_button.click(
-                fn=self.report_service.ranger_report_text,
+                fn=lambda s, e, c, sid, r: self._generate_filtered_report(
+                    "ranger", s, e, c, sid, r
+                ),
+                inputs=[
+                    rep_start_date,
+                    rep_end_date,
+                    rep_class_filter,
+                    rep_sensor_filter,
+                    rep_ranger_filter,
+                ],
                 outputs=report_output,
             )
 
@@ -585,16 +722,8 @@ class RangerUI:
                 outputs=node_status,
             )
 
-            node_mic_stream.start_recording(
-                fn=self.reset_trail_mic_buffer,
-                inputs=[node_sensor_id],
-                outputs=node_status,
-            )
-
             node_mic_stream.stream(
-                fn=lambda chunk, sid, lat, lon: self.process_trail_mic_chunk(
-                    chunk, sid, lat, lon, is_final=False
-                ),
+                fn=self.process_trail_mic_chunk,
                 inputs=[node_mic_stream, node_sensor_id, node_lat, node_lon],
                 outputs=node_status,
                 stream_every=60.0,
@@ -603,9 +732,7 @@ class RangerUI:
             )
 
             node_mic_stream.stop_recording(
-                fn=lambda chunk, sid, lat, lon: self.process_trail_mic_chunk(
-                    chunk, sid, lat, lon, is_final=True
-                ),
+                fn=self.process_trail_mic_chunk,
                 inputs=[node_mic_stream, node_sensor_id, node_lat, node_lon],
                 outputs=node_status,
             )
@@ -694,63 +821,32 @@ class RangerUI:
             f"Assigned {sensor_id} at ({lat:.4f}, {lon:.4f}). Tap Record to stream 60s chunks.",
         )
 
-    def reset_trail_mic_buffer(self, sensor_id: str) -> str:
-        """Reset stream offset tracking when a new recording session starts."""
-        self._processed_sample_offsets.pop(sensor_id, None)
-        self._last_chunk_digests.pop(sensor_id, None)
-        self._last_stream_chunks.pop(sensor_id, None)
-        return f"[{sensor_id}] Recording started — capturing 60s intervals..."
-
     def process_trail_mic_chunk(
         self,
         audio_chunk: tuple[int, np.ndarray] | None,
         sensor_id: str,
         latitude: float,
         longitude: float,
-        *,
-        is_final: bool = False,
     ) -> str:
-        """Process only newly captured audio samples from each 60s stream tick."""
+        """Process a 60-second audio chunk (or manual stop buffer) from a phone trail mic."""
         if (
             audio_chunk is not None
             and audio_chunk[1] is not None
             and len(audio_chunk[1]) > 0
         ):
             self._last_stream_chunks[sensor_id] = audio_chunk
-        elif is_final and sensor_id in self._last_stream_chunks:
+        elif sensor_id in self._last_stream_chunks:
             audio_chunk = self._last_stream_chunks.pop(sensor_id)
         else:
-            return f"[{sensor_id}] Waiting for new microphone audio..."
+            return f"[{sensor_id}] No audio captured yet — record audio before stopping."
 
-        sample_rate, raw_data = audio_chunk
-        if raw_data.ndim > 1:
-            raw_data = np.mean(raw_data, axis=1)
-
-        total_samples = len(raw_data)
-        prev_offset = self._processed_sample_offsets.get(sensor_id, 0)
-
-        if total_samples > prev_offset:
-            new_samples = raw_data[prev_offset:]
+        sample_rate, data = audio_chunk
+        if data.ndim > 1:
+            data = np.mean(data, axis=1)
+        if np.issubdtype(data.dtype, np.floating):
+            pcm16 = np.clip(data * 32767.0, -32768, 32767).astype(np.int16)
         else:
-            new_samples = raw_data
-        self._processed_sample_offsets[sensor_id] = total_samples
-
-        if len(new_samples) == 0:
-            if is_final:
-                self.reset_trail_mic_buffer(sensor_id)
-            return f"[{sensor_id}] No new audio samples since last interval."
-
-        digest = hash((len(new_samples), new_samples[:256].tobytes(), new_samples[-256:].tobytes()))
-        if self._last_chunk_digests.get(sensor_id) == digest:
-            if is_final:
-                self.reset_trail_mic_buffer(sensor_id)
-            return f"[{sensor_id}] Skipping duplicate audio buffer (no new mic frames)."
-        self._last_chunk_digests[sensor_id] = digest
-
-        if np.issubdtype(new_samples.dtype, np.floating):
-            pcm16 = np.clip(new_samples * 32767.0, -32768, 32767).astype(np.int16)
-        else:
-            pcm16 = new_samples.astype(np.int16)
+            pcm16 = data.astype(np.int16)
 
         duration_sec = len(pcm16) / max(sample_rate, 1)
         tmp_wav = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
@@ -773,10 +869,9 @@ class RangerUI:
                 db_strength=None,
             )
             ts = datetime.now().strftime("%H:%M:%S")
-            return f"[{ts}] {sensor_id} ({duration_sec:.1f}s new clip) -> {banner}"
+            return f"[{ts}] {sensor_id} ({duration_sec:.1f}s clip) -> {banner}"
         finally:
-            if is_final:
-                self.reset_trail_mic_buffer(sensor_id)
+            self._last_stream_chunks.pop(sensor_id, None)
             tmp_path.unlink(missing_ok=True)
 
     def process_audio(
@@ -820,7 +915,7 @@ class RangerUI:
             detections = tuple(
                 d
                 for d in raw_detections
-                if d.label.strip().casefold() not in self.NEGATIVE_LABELS
+                if d.label.strip().casefold() in self.TARGET_LABELS
             )
             detections_table = self._detections_dataframe(detections)
 
@@ -930,6 +1025,275 @@ class RangerUI:
             return f"Registered sensor '{sid}'.", self._sensors_dataframe()
         return "Active repository does not support sensor registration.", self._sensors_dataframe()
 
+    # ================= RETENTION, FILTERING & REPORT HELPERS =================
+
+    @staticmethod
+    def _parse_iso_dt(value: Any) -> datetime | None:
+        if isinstance(value, datetime):
+            dt = value
+        elif isinstance(value, str) and value.strip():
+            try:
+                dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            except ValueError:
+                return None
+        else:
+            return None
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+    @staticmethod
+    def _parse_filter_date(date_text: str | None, *, end_of_day: bool = False) -> datetime | None:
+        if not date_text or not str(date_text).strip():
+            return None
+        clean = str(date_text).strip()
+        try:
+            dt = datetime.fromisoformat(clean)
+        except ValueError:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        if end_of_day and len(clean) <= 10:
+            dt = dt.replace(hour=23, minute=59, second=59, microsecond=999999)
+        return dt
+
+    def _partition_by_retention(
+        self,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+        """
+        Enforce FR-07 & FR-08 retention tiers:
+        - 0..30 days: detailed alert logs
+        - 31..365 days: summarized records
+        - >365 days: expired / excluded from active views
+        """
+        now = datetime.now(timezone.utc)
+        cutoff_30d = now - timedelta(days=30)
+        cutoff_1yr = now - timedelta(days=365)
+
+        detailed: list[dict[str, Any]] = []
+        archived: list[dict[str, Any]] = []
+        expired_count = 0
+
+        for raw in self.alert_service.list_alerts():
+            record = dict(raw)
+            ts = self._parse_iso_dt(record.get("timestamp"))
+            if ts is None or ts >= cutoff_30d:
+                detailed.append(record)
+            elif ts >= cutoff_1yr:
+                archived.append(record)
+            else:
+                expired_count += 1
+
+        return detailed, archived, expired_count
+
+    def _apply_record_filters(
+        self,
+        records: list[dict[str, Any]],
+        start_date: str | None = None,
+        end_date: str | None = None,
+        classification: str | None = "All",
+        sensor_query: str | None = None,
+        ranger_query: str | None = None,
+    ) -> list[dict[str, Any]]:
+        start_dt = self._parse_filter_date(start_date, end_of_day=False)
+        end_dt = self._parse_filter_date(end_date, end_of_day=True)
+        cls_filter = (classification or "All").strip().lower()
+        sensor_q = (sensor_query or "").strip().lower()
+        ranger_q = (ranger_query or "").strip().lower()
+
+        filtered: list[dict[str, Any]] = []
+        for rec in records:
+            ts = self._parse_iso_dt(rec.get("timestamp"))
+            if start_dt is not None and (ts is None or ts < start_dt):
+                continue
+            if end_dt is not None and (ts is None or ts > end_dt):
+                continue
+
+            rec_cls = str(rec.get("classification") or "Unclassified").strip().lower()
+            if cls_filter != "all" and rec_cls != cls_filter:
+                continue
+
+            rec_sensor = str(rec.get("sensor_id") or "").strip().lower()
+            if sensor_q and sensor_q not in rec_sensor:
+                continue
+
+            rec_ranger = str(rec.get("ranger_name") or "Unassigned").strip().lower()
+            if ranger_q and ranger_q not in rec_ranger:
+                continue
+
+            filtered.append(rec)
+
+        return filtered
+
+    def _filtered_history_dataframe(
+        self,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        classification: str | None = "All",
+        sensor_query: str | None = None,
+        ranger_query: str | None = None,
+    ) -> pd.DataFrame:
+        detailed, _, _ = self._partition_by_retention()
+        matched = self._apply_record_filters(
+            detailed, start_date, end_date, classification, sensor_query, ranger_query
+        )
+        if not matched:
+            return pd.DataFrame(columns=self.ALERT_COLUMNS)
+        df = pd.DataFrame(matched)
+        for col in self.ALERT_COLUMNS:
+            if col not in df.columns:
+                df[col] = None
+        return df[self.ALERT_COLUMNS]
+
+    def _archived_summaries_dataframe(
+        self,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        classification: str | None = "All",
+        sensor_query: str | None = None,
+        ranger_query: str | None = None,
+    ) -> pd.DataFrame:
+        _, archived, _ = self._partition_by_retention()
+        matched = self._apply_record_filters(
+            archived, start_date, end_date, classification, sensor_query, ranger_query
+        )
+        if not matched:
+            return pd.DataFrame(columns=self.SUMMARY_COLUMNS)
+
+        buckets: dict[tuple[str, str], dict[str, Any]] = {}
+        for rec in matched:
+            ts = self._parse_iso_dt(rec.get("timestamp"))
+            day_key = ts.strftime("%Y-%m-%d") if ts else "Unknown"
+            sensor_key = str(rec.get("sensor_id") or "UNKNOWN")
+            key = (day_key, sensor_key)
+            if key not in buckets:
+                buckets[key] = {
+                    "summary_date": day_key,
+                    "sensor_id": sensor_key,
+                    "total_detections": 0,
+                    "definite_count": 0,
+                    "suspected_count": 0,
+                    "false_count": 0,
+                    "_conf_sum": 0.0,
+                }
+            b = buckets[key]
+            b["total_detections"] += 1
+            b["_conf_sum"] += float(rec.get("confidence") or 0.0)
+            cls_val = str(rec.get("classification") or "").strip().lower()
+            if cls_val == "definite":
+                b["definite_count"] += 1
+            elif cls_val == "suspected":
+                b["suspected_count"] += 1
+            elif cls_val == "false":
+                b["false_count"] += 1
+
+        rows: list[dict[str, Any]] = []
+        for b in sorted(buckets.values(), key=lambda x: (x["summary_date"], x["sensor_id"]), reverse=True):
+            total = b["total_detections"]
+            rows.append(
+                {
+                    "summary_date": b["summary_date"],
+                    "sensor_id": b["sensor_id"],
+                    "total_detections": total,
+                    "definite_count": b["definite_count"],
+                    "suspected_count": b["suspected_count"],
+                    "false_count": b["false_count"],
+                    "avg_confidence": round(b["_conf_sum"] / max(total, 1), 3),
+                }
+            )
+        return pd.DataFrame(rows, columns=self.SUMMARY_COLUMNS)
+
+    def _refresh_history_and_retention(
+        self,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        classification: str | None = "All",
+        sensor_query: str | None = None,
+        ranger_query: str | None = None,
+    ) -> tuple[pd.DataFrame, pd.DataFrame, str]:
+        detailed, archived, expired_count = self._partition_by_retention()
+        hist_df = self._filtered_history_dataframe(
+            start_date, end_date, classification, sensor_query, ranger_query
+        )
+        arch_df = self._archived_summaries_dataframe(
+            start_date, end_date, classification, sensor_query, ranger_query
+        )
+        status = (
+            f"Showing {len(hist_df)} of {len(detailed)} detailed records (0–30d) | "
+            f"{len(arch_df)} summarized group(s) from {len(archived)} archived records (31–365d) | "
+            f"{expired_count} expired record(s) (>365d) excluded."
+        )
+        return hist_df, arch_df, status
+
+    def _reset_history_filters(
+        self,
+    ) -> tuple[str, str, str, str, str, pd.DataFrame, pd.DataFrame, str]:
+        hist_df, arch_df, status = self._refresh_history_and_retention()
+        return "", "", "All", "", "", hist_df, arch_df, status
+
+    def _generate_filtered_report(
+        self,
+        report_kind: str,
+        start_date: str | None,
+        end_date: str | None,
+        classification: str | None,
+        sensor_query: str | None,
+        ranger_query: str | None,
+    ) -> str:
+        detailed, archived, _ = self._partition_by_retention()
+        active_records = detailed + archived
+        matched = self._apply_record_filters(
+            active_records, start_date, end_date, classification, sensor_query, ranger_query
+        )
+        if not matched:
+            return "No alert records matched the selected filter criteria."
+
+        header = (
+            f"Filter Criteria -> Start: {start_date or 'Any'} | End: {end_date or 'Any'} | "
+            f"Classification: {classification or 'All'} | Sensor: {sensor_query or 'All'} | "
+            f"Ranger: {ranger_query or 'All'}\n"
+            f"Matched Records: {len(matched)}\n"
+            + "=" * 68
+        )
+
+        lines = [header]
+        if report_kind == "date":
+            groups: dict[tuple[str, str], int] = {}
+            for r in matched:
+                ts = self._parse_iso_dt(r.get("timestamp"))
+                day = ts.strftime("%Y-%m-%d") if ts else "Unknown"
+                cls_name = str(r.get("classification") or "Unclassified")
+                groups[(day, cls_name)] = groups.get((day, cls_name), 0) + 1
+            lines.append("DETECTIONS BY DATE & CLASSIFICATION (Req 5a / UI-07)")
+            for (day, cls_name), count in sorted(groups.items(), reverse=True):
+                lines.append(f"  {day} | {cls_name:<14} | Count: {count}")
+
+        elif report_kind == "location":
+            loc_groups: dict[str, list[dict[str, Any]]] = {}
+            for r in matched:
+                sid = str(r.get("sensor_id") or "UNKNOWN")
+                loc_groups.setdefault(sid, []).append(r)
+            lines.append("DETECTIONS BY SENSOR LOCATION (Req 5b / UI-08)")
+            for sid, items in sorted(loc_groups.items()):
+                lat = items[0].get("latitude", "N/A")
+                lon = items[0].get("longitude", "N/A")
+                avg_conf = sum(float(i.get("confidence") or 0.0) for i in items) / len(items)
+                lines.append(
+                    f"  {sid} ({lat}, {lon}) | Total: {len(items)} | Avg Conf: {avg_conf:.2%}"
+                )
+
+        else:
+            rng_groups: dict[str, dict[str, int]] = {}
+            for r in matched:
+                rng = str(r.get("ranger_name") or "Unassigned")
+                cls_name = str(r.get("classification") or "Unclassified")
+                rng_groups.setdefault(rng, {})
+                rng_groups[rng][cls_name] = rng_groups[rng].get(cls_name, 0) + 1
+            lines.append("CLASSIFICATIONS BY RANGER (Req 5d / UI-09)")
+            for rng, counts in sorted(rng_groups.items()):
+                breakdown = ", ".join(f"{k}: {v}" for k, v in sorted(counts.items()))
+                lines.append(f"  {rng} -> {breakdown}")
+
+        return "\n".join(lines)
+
     # ================= DATAFRAME & MAP BUILDERS =================
 
     def _refresh_home_metrics(self) -> tuple[str, str, pd.DataFrame]:
@@ -959,22 +1323,11 @@ class RangerUI:
                 return df[self.SENSOR_COLUMNS]
         return pd.DataFrame(columns=self.SENSOR_COLUMNS)
 
-    def _history_30d_dataframe(self) -> pd.DataFrame:
-        cutoff = datetime.now(timezone.utc) - timedelta(days=30)
-        alerts = self.alert_service.list_alerts(start_time=cutoff)
-        if not alerts:
-            return pd.DataFrame(columns=self.ALERT_COLUMNS)
-        df = pd.DataFrame(alerts)
-        for col in self.ALERT_COLUMNS:
-            if col not in df.columns:
-                df[col] = None
-        return df[self.ALERT_COLUMNS]
-
     def _alerts_dataframe(self) -> pd.DataFrame:
-        alerts = self.alert_service.list_alerts()
-        if not alerts:
+        detailed, _, _ = self._partition_by_retention()
+        if not detailed:
             return pd.DataFrame(columns=self.ALERT_COLUMNS)
-        df = pd.DataFrame(alerts)
+        df = pd.DataFrame(detailed)
         for col in self.ALERT_COLUMNS:
             if col not in df.columns:
                 df[col] = None
