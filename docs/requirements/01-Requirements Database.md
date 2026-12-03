@@ -5,6 +5,8 @@
 This document contains the requirements database for the Mountain Lion Detection System. The database is maintained by the development team and provides a central repository for tracking and managing system requirements throughout development.
 The requirements will be reviewed, maintained, and updated as requirements are clarified or changed.
 
+And add updates on what we achieved in every deliverable.
+
 ## Implementation Status Definitions
 
 - Implemented: reported to work in the current prototype; not equivalent to independently verified acceptance.
@@ -57,3 +59,9 @@ Status assignments below incorporate the team update supplied by the Requirement
 | Full sensor/TCP integration | integration pending | Remaining interface dependency for FR-01/FR-02 and external validation |
 | Location accuracy and park coverage validation | Open | NFR-01/NFR-02. |
 | Park/environment configuration | Partially implemented | NFR-03. |
+
+## Updates and Achievements for Deliverable 3
+
+From Deliverable 2 to Deliverable 3, we connected more parts of the prototype into one workflow. The system accepts uploaded audio and phone-microphone input for preprocessing, BirdNET analysis, confidence filtering, and alert creation. The ranger interface supports alarm activation, looping siren audio, and ranger shutoff. Location-based suppression helps control repeated alarms. Classification and alert records use Firebase Realtime Database or local SQLite instead of memory-only storage. The prototype also includes tabular reports, a 30-day history view, and an interactive map showing detections and sensors. We updated the requirements documentation to match these changes and marked FR-07, FR-08, and FR-11 as partially implemented. Retention rules, report filtering, park-boundary map coverage, external sensor integration, location accuracy, and sensor coverage still need more work or verification.
+
+For Deliverable 3, we updated the implementation statuses and supporting information to match the prototype. We kept the same 12 functional and 3 non-functional requirement IDs and original requirement descriptions. Throughout the project, we kept the requirements database, user stories, use cases, acceptance criteria, traceability matrix, and notebook Section 6 consistent with each other. This helped us separate customer requirements from implementation choices, track questions that still needed answers and tests that needed evidence, and keep the team’s understanding of the system clear through the final deliverable.
