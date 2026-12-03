@@ -28,4 +28,4 @@ Persistent identity, history, and authentication design require confirmation. Th
 
 ## Implementation Status
 
-Implemented in the current prototype, based on the team update: classification and ranger-name association use in-memory records. Persistent history and identity remain unverified.
+Classification and ranger-name association are supported in the prototype. The reviewed implementation uses Firebase Realtime Database or local SQLite repositories rather than memory-only storage. 
