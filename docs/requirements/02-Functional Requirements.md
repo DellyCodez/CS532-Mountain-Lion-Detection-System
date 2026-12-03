@@ -35,13 +35,13 @@ detection as Definite, Suspected, or False.
 ### FR-07 - Store alert information
 The MLDS shall retain all mountain lion alert information for 30 days.
 
-**Implementation Status:** Blocked — persistent 30-day retention depends on unfinished database integration.
+**Implementation Status:** Partially implemented — persistent 30-day retention depends on unfinished database integration.
 
 ### FR-08 - Store alert summary
 The MLDS shall retain summary information for alerts older than
 30 days but received within one year.
 
-**Implementation Status:** Blocked — summary retention depends on unfinished persistence and summary processing.
+**Implementation Status:** Partially implemented — summary retention depends on unfinished persistence and summary processing.
 
 ### FR-09 - Report by date and classification
 The MLDS shall allow a park ranger to request a report of
@@ -59,7 +59,7 @@ detections by sensor location.
 The MLDS shall provide a graphical report showing detections
 within the park and within two miles of the park.
 
-**Implementation Status:** Planned — graphical map reporting and park-boundary handling are not yet implemented.
+**Implementation Status:** Partially implemented — graphical map reporting and park-boundary handling are not yet implemented.
 
 ### FR-12 - Report by ranger
 The MLDS shall allow a report of detections classified by each ranger.
