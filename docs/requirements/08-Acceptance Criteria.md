@@ -6,7 +6,7 @@ These criteria retain the current 15 requirements. They are not test results. Un
 
 Implementation status: Partially implemented.
 
-Status basis: Audio ingestion/preprocessing and BirdNET confidence filtering are reported working. The specified external sensor-alert/TCP interface remains planned.
+Status basis: Alert records include noise type, confidence, strength, and location. Automatic audio-level measurement is connected to the input flow. Measurement calibration, external alert-field compatibility, and detected-source location require verification.
 
 Related requirement: FR-01. Related story: US-01. Related use case: UC-01.
 
@@ -33,7 +33,7 @@ Verification status: Not yet verified. Detailed test-case steps and results requ
 
 Implementation status: Partially implemented.
 
-Status basis: Standalone AlarmManager exists; connection to the current prototype flow and audible alarm behavior remain incomplete.
+Status basis: Looping alarm audio and ranger shutoff are connected to the interface. The shutoff action acknowledges the alarm and clears the audio output.
 
 Related requirement: FR-03. Related story: US-01. Related use case: UC-01.
 
