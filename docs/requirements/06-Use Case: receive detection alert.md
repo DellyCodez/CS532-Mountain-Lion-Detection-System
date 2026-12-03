@@ -30,6 +30,8 @@ The phone/BirdNET prototype boundary and treatment of alerts received while the 
 
 ## Prototype Input and Implementation Status
 
-The prototype ingests/preprocesses recorded or uploaded audio and runs BirdNET with configured confidence filtering; these capabilities are reported Implemented. They support the external-system simulation rather than proving the final external alert interface.
+The prototype supports uploaded audio and phone-microphone input, with preprocessing, BirdNET analysis, and configured confidence filtering. These capabilities support the prototype detection workflow. Model confidence and sound strength represent different information and must not be treated as interchangeable.
 
-This end-to-end use case is Partially implemented: sensor/TCP integration is Planned and alarm activation/acknowledgement integration is incomplete. Validate threshold boundaries without equating confidence to sound strength. Keep the separate-noise/different-location rule after acknowledgement; no time-only exception is approved here.
+This end-to-end use case remains Partially implemented. The reviewed VPDevelopment implementation connects alarm activation, looping siren audio, and ranger shutoff to the interface. Alarm activation, continued playback, and shutoff require execution verification.
+
+Location-based alarm suppression is connected to the prototype flow. After ranger shutoff, reactivation must follow the requirement for another separate noise at a different location. The code's 3-meter separation threshold is an implementation choice, separate from the 3-meter location-accuracy requirement.
