@@ -18,6 +18,23 @@ We use **Python** for development, **BirdNET** for audio analysis, and **Gradio*
 
 ## Finding Files in This Repository
 
+More information is available in `docs/configuration/VERSION_CONTROL_PLAN.md`.
+
+## Environment Setup
+
+The Mountain Lion Detection System can run on any computer with Python, Git, FFmpeg, and the required Python packages installed. The project does not depend on hardcoded paths from the original development computer.
+
+### Required Software
+
+- Python 3.11 or newer
+- Git
+- FFmpeg
+- BirdNET Analyzer
+
+#### macOS
+
+```bash
+brew install python git ffmpeg
 | Location | What to look for |
 | --- | --- |
 | [`main.py`](main.py) | Audio detection prototype |
