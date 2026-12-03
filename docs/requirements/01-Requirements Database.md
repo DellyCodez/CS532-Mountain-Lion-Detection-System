@@ -5,7 +5,7 @@
 This document contains the requirements database for the Mountain Lion Detection System. The database is maintained by the development team and provides a central repository for tracking and managing system requirements throughout development.
 The requirements will be reviewed, maintained, and updated as requirements are clarified or changed.
 
-And add updates on what we achieved in every deliverable.
+This document also records our progress and achievements across the project deliverables.
 
 ## Implementation Status Definitions
 
